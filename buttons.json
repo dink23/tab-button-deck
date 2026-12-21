@@ -1,0 +1,93 @@
+{
+  "title": "업무 버튼판",
+  "columns": 4,
+  "port": 8765,
+  "showStatusBar": true,
+  "pages": [
+    {
+      "name": "프로그램",
+      "buttons": [
+        {"id": "hwp", "name": "한글", "type": "app", "target": "Hwp.exe", "icon": "한", "color": "#2463d1"},
+        {"id": "ppt", "name": "파워포인트", "type": "app", "target": "POWERPNT.EXE", "icon": "P", "color": "#c8472b"},
+        {"id": "excel", "name": "엑셀", "type": "app", "target": "EXCEL.EXE", "icon": "X", "color": "#1e7b48"},
+        {"id": "chrome", "name": "크롬", "type": "app", "target": "chrome.exe", "icon": "C", "color": "#d99a00"},
+        {"id": "edge", "name": "엣지", "type": "app", "target": "msedge.exe", "icon": "e", "color": "#0f7fbf"},
+        {"id": "kakao", "name": "카카오톡", "type": "shortcut", "target": "카카오톡", "icon": "💬", "color": "#f7d600"},
+        {"id": "icetalk", "name": "아이스톡", "type": "shortcut", "target": "ICE-TALK", "icon": "아", "color": "#3a7bd5"},
+        {"id": "pcstatus", "name": "컴퓨터 상태", "type": "status", "icon": "🩺", "color": "#22a55a"}
+      ]
+    },
+    {
+      "name": "바로가기",
+      "columns": 3,
+      "buttons": [
+        {"id": "portal", "name": "업무포털", "type": "url", "target": "https://ice.eduptl.kr/bpm_lgn_lg00_001.do", "icon": "🏢", "color": "#00856f"},
+        {"id": "desktop", "name": "바탕화면", "type": "folder", "target": "shell:Desktop", "icon": "🖥️", "color": "#5a6b82"},
+        {"id": "downloads", "name": "다운로드", "type": "folder", "target": "shell:Downloads", "icon": "⬇️", "color": "#7a5ac8"}
+      ]
+    },
+    {
+      "name": "AI",
+      "columns": 2,
+      "buttons": [
+        {"id": "claude", "name": "클로드", "type": "url", "target": "https://claude.ai", "icon": "클", "color": "#c96442"},
+        {"id": "gemini", "name": "제미나이", "type": "url", "target": "https://gemini.google.com", "icon": "제", "color": "#3b6fd8"},
+        {"id": "chatgpt", "name": "챗GPT", "type": "url", "target": "https://chatgpt.com", "icon": "챗", "color": "#1c2433"},
+        {"id": "muse", "name": "메타 뮤즈", "type": "url", "target": "https://muse.ai", "icon": "뮤", "color": "#0866ff"}
+      ]
+    },
+    {
+      "name": "단축키",
+      "columns": 5,
+      "buttons": [
+        {"id": "copy", "name": "복사", "type": "keys", "keys": "Ctrl+C", "icon": "📋"},
+        {"id": "paste", "name": "붙여넣기", "type": "keys", "keys": "Ctrl+V", "icon": "📥"},
+        {"id": "cut", "name": "잘라내기", "type": "keys", "keys": "Ctrl+X", "icon": "✂️"},
+        {"id": "undo", "name": "실행 취소", "type": "keys", "keys": "Ctrl+Z", "icon": "↩️"},
+        {"id": "redo", "name": "다시 실행", "type": "keys", "keys": "Ctrl+Y", "appKeys": {"Hwp": "Ctrl+Shift+Z"}, "icon": "↪️"},
+        {"id": "save", "name": "저장", "type": "keys", "keys": "Ctrl+S", "icon": "💾"},
+        {"id": "print", "name": "인쇄", "type": "keys", "keys": "Ctrl+P", "icon": "🖨️"},
+        {"id": "find", "name": "찾기", "type": "keys", "keys": "Ctrl+F", "icon": "🔍"},
+        {"id": "selectall", "name": "모두 선택", "type": "keys", "keys": "Ctrl+A", "icon": "🔲"},
+        {"id": "lock", "name": "화면 잠금", "type": "action", "action": "lock", "icon": "🔒"}
+      ]
+    },
+    {
+      "name": "창 정리",
+      "buttons": [
+        {"id": "snapleft", "name": "왼쪽 반으로", "type": "keys", "keys": "Win+Left", "icon": "◧", "color": "#2463d1"},
+        {"id": "snapright", "name": "오른쪽 반으로", "type": "keys", "keys": "Win+Right", "icon": "◨", "color": "#2463d1"},
+        {"id": "maximize", "name": "크게 보기", "type": "keys", "keys": "Win+Up", "icon": "⬜", "color": "#1e7b48"},
+        {"id": "minimize", "name": "창 내리기", "type": "keys", "keys": "Win+Down", "icon": "▁", "color": "#5a6b82"},
+        {"id": "tile2", "name": "두 창 나란히", "type": "action", "action": "tile2", "icon": "◫", "color": "#7a5ac8"},
+        {"id": "tileall", "name": "모든 창 정리", "type": "action", "action": "tileall", "icon": "▦", "color": "#7a5ac8"},
+        {"id": "prevwin", "name": "이전 창으로", "type": "keys", "keys": "Alt+Tab", "icon": "⇄", "color": "#d99a00"},
+        {"id": "showdesk", "name": "바탕화면 보기", "type": "keys", "keys": "Win+D", "icon": "🪟"}
+      ]
+    },
+    {
+      "name": "캡처",
+      "columns": 3,
+      "buttons": [
+        {"id": "capture", "name": "영역 캡처", "type": "keys", "keys": "Win+Shift+S", "icon": "📸", "message": "PC 화면에서 캡처할 부분을 마우스로 끌어 주세요. 캡처하면 복사돼요."},
+        {"id": "ocr", "name": "글자 캡처", "type": "action", "action": "ocr", "icon": "가", "color": "#c8472b"},
+        {"id": "wincap", "name": "지금 창만 캡처", "type": "keys", "keys": "Alt+PrintScreen", "icon": "🪟", "message": "맨 앞 창을 캡처해서 복사했어요. 붙여넣기 하면 돼요."},
+        {"id": "fullcap", "name": "전체 화면 저장", "type": "keys", "keys": "Win+PrintScreen", "icon": "🖼️", "message": "전체 화면을 사진 > 스크린샷 폴더에 저장했어요."},
+        {"id": "capfolder", "name": "캡처 폴더 열기", "type": "folder", "target": "shell:Screenshots", "icon": "📂", "color": "#5a6b82"}
+      ]
+    },
+    {
+      "name": "화면",
+      "buttons": [
+        {"id": "zoomin", "name": "글자 크게", "type": "keys", "keys": "Ctrl+Plus", "icon": "가+", "color": "#2463d1"},
+        {"id": "zoomout", "name": "글자 작게", "type": "keys", "keys": "Ctrl+Minus", "icon": "가-", "color": "#5a6b82"},
+        {"id": "zoomreset", "name": "원래 크기", "type": "keys", "keys": "Ctrl+0", "icon": "💯"},
+        {"id": "refresh", "name": "새로 고침", "type": "keys", "keys": "F5", "icon": "🔄"},
+        {"id": "magon", "name": "화면 확대", "type": "keys", "keys": "Win+Plus", "icon": "🔍", "color": "#2463d1"},
+        {"id": "magout", "name": "화면 축소", "type": "keys", "keys": "Win+Minus", "icon": "🔎"},
+        {"id": "magoff", "name": "확대 끄기", "type": "keys", "keys": "Win+Esc", "icon": "✖️"},
+        {"id": "clipboard", "name": "복사한 목록", "type": "keys", "keys": "Win+V", "icon": "🗂️"}
+      ]
+    }
+  ]
+}
