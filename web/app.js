@@ -74,7 +74,9 @@
   function columnsFor(count) {
     const base = Math.max(1, Math.min(6, currentPage().columns || (config && config.columns) || 4));
     const portrait = window.innerHeight > window.innerWidth;
-    const cols = portrait ? Math.max(2, base - 1) : base;
+    const phone = Math.min(window.innerWidth, window.innerHeight) < 600;
+    let cols = portrait ? Math.max(2, base - 1) : base;
+    if (phone) cols = portrait ? Math.min(cols, 2) : Math.min(cols, 4);
     return Math.min(cols, Math.max(1, count));
   }
 
@@ -126,7 +128,11 @@
         hint.textContent = b.hint;
         el.appendChild(hint);
       }
-      el.addEventListener('click', () => { if (b.kind === 'status') { keepAwake(); openPanel(); } else press(b, el); });
+      el.addEventListener('click', () => {
+        if (b.kind === 'status') { keepAwake(); openPanel(); }
+        else if (b.kind === 'timer') { keepAwake(); openTimer(); }
+        else press(b, el);
+      });
       grid.appendChild(el);
     }
   }
@@ -303,7 +309,132 @@
   panel.addEventListener('click', e => { if (e.target === panel) closePanel(); });
   setInterval(loadStats, 3000);
 
+  // ------------------------------------------------------------ 타이머 (탭 안에서만 동작)
+  const T = {
+    panel: document.getElementById('timerPanel'), time: document.getElementById('timerTime'),
+    state: document.getElementById('timerState'), ring: document.getElementById('timerRing'),
+    start: document.getElementById('timerStart'), chip: document.getElementById('timerChip'),
+    chipText: document.getElementById('timerChipText'), presets: document.getElementById('timerPresets'),
+    alarm: document.getElementById('timerAlarm'), alarmSub: document.getElementById('alarmSub')
+  };
+  const MIN = 60000, CIRC = 2 * Math.PI * 54;
+  T.ring.style.strokeDasharray = CIRC;
+  let timer = { duration: 5 * MIN, remaining: 5 * MIN, endAt: null };   // endAt 이 있으면 진행 중
+  try { const saved = JSON.parse(localStorage.getItem('deckTimer') || 'null'); if (saved && saved.duration) timer = saved; } catch (e) { /* 무시 */ }
+  let audio = null, beepTimer = 0, alarmStop = 0;
+
+  const saveTimer = () => { try { localStorage.setItem('deckTimer', JSON.stringify(timer)); } catch (e) { /* 무시 */ } };
+  const left = () => (timer.endAt ? Math.max(0, timer.endAt - Date.now()) : timer.remaining);
+  function fmt(ms) {
+    const total = Math.ceil(ms / 1000), h = Math.floor(total / 3600), m = Math.floor(total % 3600 / 60), sec = total % 60;
+    const two = n => String(n).padStart(2, '0');
+    return h ? h + ':' + two(m) + ':' + two(sec) : two(m) + ':' + two(sec);
+  }
+  function drawTimer() {
+    const ms = left(), running = !!timer.endAt, paused = !running && ms > 0 && ms < timer.duration;
+    T.time.textContent = fmt(ms);
+    const ratio = timer.duration ? ms / timer.duration : 0;
+    T.ring.style.strokeDashoffset = CIRC * (1 - ratio);
+    T.ring.classList.toggle('warn', ms <= 60000 && ms > 0 && timer.duration > 60000);
+    T.ring.classList.toggle('done', ms === 0);
+    T.start.textContent = running ? '일시정지' : (paused ? '계속' : '시작');
+    T.start.classList.toggle('pause', running);
+    if (running) T.state.textContent = new Date(timer.endAt).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }) + '에 끝나요';
+    else if (paused) T.state.textContent = '잠시 멈춤';
+    else if (ms === 0) T.state.textContent = '끝났어요';
+    else T.state.textContent = '시간을 고르고 시작을 누르세요';
+    T.chip.classList.toggle('running', running);
+    T.chip.classList.toggle('paused', paused);
+    T.chipText.textContent = running || paused ? fmt(ms) : '타이머';
+    for (const b of T.presets.children) b.classList.toggle('on', +b.dataset.min * MIN === timer.duration);
+  }
+  function setDuration(ms) {
+    ms = Math.max(MIN, Math.min(180 * MIN, ms));
+    timer = { duration: ms, remaining: ms, endAt: null };
+    saveTimer(); drawTimer();
+  }
+  function unlockAudio() {
+    try { if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch (e) { audio = null; }
+  }
+  function beep() {
+    if (!audio) return;
+    const t0 = audio.currentTime;
+    for (let i = 0; i < 3; i++) {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = 880; o.type = 'sine';
+      g.gain.setValueAtTime(0.0001, t0 + i * 0.28);
+      g.gain.exponentialRampToValueAtTime(0.35, t0 + i * 0.28 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + i * 0.28 + 0.2);
+      o.connect(g).connect(audio.destination);
+      o.start(t0 + i * 0.28); o.stop(t0 + i * 0.28 + 0.22);
+    }
+  }
+  function ring() {
+    T.alarmSub.textContent = fmt(timer.duration) + ' 타이머가 끝났어요';
+    T.alarm.hidden = false;
+    beep(); try { navigator.vibrate && navigator.vibrate([400, 200, 400]); } catch (e) { /* 무시 */ }
+    clearInterval(beepTimer);
+    beepTimer = setInterval(beep, 2000);
+    clearTimeout(alarmStop);
+    alarmStop = setTimeout(() => clearInterval(beepTimer), 60000);   // 소리는 1분까지만
+  }
+  function stopRing() { clearInterval(beepTimer); clearTimeout(alarmStop); T.alarm.hidden = true; }
+  function tickTimer() {
+    if (timer.endAt && Date.now() >= timer.endAt) {
+      timer = { duration: timer.duration, remaining: 0, endAt: null };
+      saveTimer(); ring();
+    }
+    drawTimer();
+  }
+
+  [1, 3, 5, 10, 15, 30, 60].forEach(m => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'preset'; b.dataset.min = m; b.textContent = m + '분';
+    b.addEventListener('click', () => { unlockAudio(); setDuration(m * MIN); });
+    T.presets.appendChild(b);
+  });
+  T.start.addEventListener('click', () => {
+    unlockAudio(); keepAwake();
+    if (timer.endAt) { timer.remaining = left(); timer.endAt = null; }
+    else {
+      if (timer.remaining <= 0) timer.remaining = timer.duration;
+      timer.endAt = Date.now() + timer.remaining;
+    }
+    saveTimer(); drawTimer();
+  });
+  function adjust(delta) {
+    unlockAudio();
+    if (timer.endAt) {
+      const ms = Math.max(1000, left() + delta);
+      timer.endAt = Date.now() + ms;
+      timer.duration = Math.max(timer.duration + delta, ms);
+      saveTimer(); drawTimer();
+    } else if (left() < timer.duration && left() > 0) {
+      timer.remaining = Math.max(1000, timer.remaining + delta);
+      timer.duration = Math.max(timer.duration + delta, timer.remaining);
+      saveTimer(); drawTimer();
+    } else setDuration(timer.duration + delta);
+  }
+  document.getElementById('timerMinus').addEventListener('click', () => adjust(-MIN));
+  document.getElementById('timerPlus').addEventListener('click', () => adjust(MIN));
+  document.getElementById('timerReset').addEventListener('click', () => { stopRing(); setDuration(timer.duration); });
+  document.getElementById('alarmOk').addEventListener('click', stopRing);
+  function openTimer() { unlockAudio(); T.panel.hidden = false; drawTimer(); }
+  T.chip.addEventListener('click', openTimer);
+  document.getElementById('timerClose').addEventListener('click', () => { T.panel.hidden = true; });
+  T.panel.addEventListener('click', e => { if (e.target === T.panel) T.panel.hidden = true; });
+  setInterval(tickTimer, 250);
+  drawTimer();
+  if (/timer/.test(location.hash)) openTimer();
+
+  // ------------------------------------------------------------ 화면 켜짐 유지 (가만히 두면 놓아 줌)
+  let lastTouch = Date.now();
+  const sleepMs = () => {
+    const m = config && config.screenSleepMinutes != null ? Number(config.screenSleepMinutes) : 10;
+    return m > 0 ? m * 60000 : Infinity;
+  };
   async function keepAwake() {
+    lastTouch = Date.now();
     try {
       if ('wakeLock' in navigator && !wakeLock && document.visibilityState === 'visible') {
         wakeLock = await navigator.wakeLock.request('screen');
@@ -311,6 +442,48 @@
       }
     } catch (e) { /* 지원하지 않으면 무시 */ }
   }
+  function checkIdle() {
+    const timerRunning = typeof timer !== 'undefined' && timer && timer.endAt;
+    if (wakeLock && !timerRunning && Date.now() - lastTouch > sleepMs()) {
+      try { wakeLock.release(); } catch (e) { /* 무시 */ }
+      wakeLock = null;
+    }
+  }
+  setInterval(checkIdle, 15000);
+  document.addEventListener('pointerdown', keepAwake, { passive: true });
+
+  // ------------------------------------------------------------ 탭 배터리 표시
+  const batChip = document.getElementById('batteryChip');
+  const batHistory = [];
+  async function watchBattery() {
+    if (!navigator.getBattery || !batChip) return;
+    try {
+      const bat = await navigator.getBattery();
+      const draw = () => {
+        const pct = Math.round(bat.level * 100);
+        batHistory.push({ t: Date.now(), pct, charging: bat.charging });
+        while (batHistory.length && Date.now() - batHistory[0].t > 30 * 60000) batHistory.shift();
+        const first = batHistory[0];
+        const drainingWhilePlugged = bat.charging && first && first.charging && Date.now() - first.t > 20 * 60000 && pct < first.pct;
+        batChip.hidden = false;
+        batChip.textContent = (bat.charging ? '⚡' : '🔋') + ' ' + pct + '%';
+        batChip.className = 'chip battery' + (pct <= 20 && !bat.charging ? ' bad' : (drainingWhilePlugged || pct <= 30 ? ' warn' : ''));
+        batChip.title = drainingWhilePlugged ? '케이블이 꽂혀 있는데도 배터리가 줄고 있어요' : '';
+        if (drainingWhilePlugged && !batChip.dataset.warned) {
+          batChip.dataset.warned = '1';
+          showToast('케이블이 꽂혀 있는데도 탭 배터리가 줄고 있어요.\n탭 화면 밝기를 낮춰 주세요.', true);
+        }
+        if (pct <= 15 && !bat.charging && !batChip.dataset.low) {
+          batChip.dataset.low = '1';
+          showToast('탭 배터리가 ' + pct + '% 남았어요. 충전해 주세요.', true);
+        }
+      };
+      bat.addEventListener('levelchange', draw);
+      bat.addEventListener('chargingchange', draw);
+      draw(); setInterval(draw, 60000);
+    } catch (e) { /* 지원하지 않으면 표시 안 함 */ }
+  }
+  watchBattery();
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') { checkStatus(); loadButtons(); keepAwake(); }

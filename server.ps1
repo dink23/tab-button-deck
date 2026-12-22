@@ -593,7 +593,7 @@ function Invoke-DeckButton($Button) {
     $type   = [string](Get-Prop $Button 'type' 'app')
     $target = [string](Get-Prop $Button 'target' '')
     $name   = [string](Get-Prop $Button 'name' '버튼')
-    if (-not $target -and $type -notin 'status', 'keys', 'action') { return @{ ok = $false; message = "'$name' 버튼에 실행할 대상이 없어요." } }
+    if (-not $target -and $type -notin 'status', 'keys', 'action', 'timer') { return @{ ok = $false; message = "'$name' 버튼에 실행할 대상이 없어요." } }
 
     switch ($type) {
         'app' {
@@ -703,6 +703,7 @@ function Invoke-DeckButton($Button) {
             }
         }
         'status' { return @{ ok = $true; message = '' } }
+        'timer'  { return @{ ok = $true; message = '' } }
         default { return @{ ok = $false; message = "'$name' 버튼의 종류($type)를 알 수 없어요." } }
     }
 }
@@ -873,7 +874,7 @@ function ConvertTo-PublicButton($b) {
         icon  = [string](Get-Prop $b 'icon' '')
         image = [string](Get-Prop $b 'image' '')
         color = [string](Get-Prop $b 'color' '#3b6fd8')
-        kind  = $(if ($type -eq 'status') { 'status' } elseif ($type -eq 'keys') { 'keys' } else { 'launch' })
+        kind  = $(if ($type -in 'status', 'timer') { $type } elseif ($type -eq 'keys') { 'keys' } else { 'launch' })
         hint  = $(if ($type -eq 'keys' -and [string](Get-Prop $b 'keys' '') -match '\+|^F\d+$') { [string](Get-Prop $b 'keys' '') } else { '' })
     }
 }
@@ -891,6 +892,7 @@ function Get-PublicButtons {
         title   = [string](Get-Prop $cfg 'title' '버튼판')
         columns = $cols
         showStatusBar = [bool](Get-Prop $cfg 'showStatusBar' $true)
+        screenSleepMinutes = [int](Get-Prop $cfg 'screenSleepMinutes' 10)
         pages   = $pages
     }
 }
@@ -948,10 +950,42 @@ function Invoke-Request($Client) {
 }
 
 # ---------------------------------------------------------------- 시작
-$Listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, $Port)
-try { $Listener.Start() }
-catch {
-    Write-Log "포트 $Port 를 열지 못했습니다. 다른 프로그램이 쓰고 있을 수 있어요: $($_.Exception.Message)"
+# 이 프로그램이 연 소켓이 자식 프로세스(adb 등)에 넘어가 포트를 붙잡지 않도록 막습니다.
+if ($OnWindows) {
+    try {
+        Add-Type -ErrorAction Stop -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class DeckHandle {
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool SetHandleInformation(IntPtr h, uint mask, uint flags);
+    public static bool NoInherit(IntPtr h) { return SetHandleInformation(h, 1, 0); }
+}
+'@
+    } catch { }
+}
+function Start-Listener {
+    $l = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, $Port)
+    $l.Start()
+    if ($OnWindows) { try { [void][DeckHandle]::NoInherit($l.Server.Handle) } catch { } }
+    return $l
+}
+$Listener = $null
+for ($try = 1; $try -le 3 -and -not $Listener; $try++) {
+    try { $Listener = Start-Listener }
+    catch {
+        Write-Log "포트 $Port 를 열지 못했습니다($try 번째): $($_.Exception.InnerException.Message)"
+        # 예전 버전에서 adb 서버가 포트를 물려받아 붙잡고 있을 수 있어 adb 를 한 번 끄고 다시 시도합니다.
+        $a = Find-Adb
+        if ($a) {
+            $script:Adb = $a
+            [void](Invoke-Adb @('kill-server'))
+            Write-Log 'adb 를 다시 시작하고 포트를 다시 열어 봅니다.'
+        }
+        Start-Sleep -Seconds 2
+    }
+}
+if (-not $Listener) {
+    Write-Log "포트 $Port 를 끝내 열지 못했습니다. PC를 다시 시작하거나 종료.cmd → 시작.cmd 를 실행해 주세요."
     exit 1
 }
 Write-Log "탭버튼판 시작 (http://localhost:$Port, PID $PID)"

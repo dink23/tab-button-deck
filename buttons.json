@@ -3,6 +3,7 @@
   "columns": 4,
   "port": 8765,
   "showStatusBar": true,
+  "screenSleepMinutes": 10,
   "pages": [
     {
       "name": "프로그램",
